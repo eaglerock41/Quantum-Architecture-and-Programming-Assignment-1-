@@ -1,1 +1,263 @@
+"""utils.py -- shared helpers for Assignment I (pure vs mixed states).
+
+Every s*.py script imports from here. Write and test this file FIRST.
+Conventions: density matrices are NumPy arrays or qiskit.quantum_info.DensityMatrix.
+Qiskit is little-endian: qubit 0 is the RIGHTMOST bit of a bitstring.
+"""
+import random
+import time
+import tracemalloc
+
+import qiskit
+import qiskit_aer
+
+import matplotlib as mpl
+
+import numpy as np
+from qiskit.quantum_info import DensityMatrix, Statevector, partial_trace
+
+SEED = 12345          # global default; instance seed comes from instance.json
+TOL = 1e-10           # tolerance for S1 / S2 comparisons (justify in the report)
+
+# Pauli matrices, handy for Bloch vectors and Kraus operators
+I2 = np.eye(2, dtype=complex)
+X = np.array([[0, 1], [1, 0]], dtype=complex)
+Y = np.array([[0, -1j], [1j, 0]], dtype=complex)
+Z = np.array([[1, 0], [0, -1]], dtype=complex)
+
+
+# ---------------------------------------------------------------- reproducibility
+def set_seed(seed: int = SEED) -> None:
+    """Seed Python and NumPy RNGs. Aer takes its own seed_simulator argument."""
+    random.seed(seed)
+    np.random.seed(seed)
+
+
+# ---------------------------------------------------------------- O1-O4: single states
+def to_matrix(rho) -> np.ndarray:
+        """Accept a DensityMatrix, Statevector or ndarray; return a 2D complex ndarray."""
+        # Step 1: pull the raw numbers out of Qiskit objects
+        if isinstance(rho, (DensityMatrix, Statevector)):
+            rho = rho.data
+
+        # Step 2: make it a NumPy array of complex numbers
+        rho = np.asarray(rho, dtype=complex)
+
+        # Step 3: if it's a 1D list of numbers (a ket), turn it into a matrix
+        if rho.ndim == 1:
+            return np.outer(rho, rho.conj())
+
+        # Step 4: if it's already a 2D matrix, return it as is
+        if rho.ndim == 2:
+            return rho
+
+        raise ValueError("Input must be a ket (1D) or a density matrix (2D).")
+
+
+def is_valid_density_matrix(rho, tol: float = TOL) -> dict:
+    """Return {'hermitian': bool, 'trace_one': bool, 'psd': bool, 'valid': bool}."""
+    rho = to_matrix(rho)
+
+    hermitian = np.allclose(rho, rho.conj().T, atol=tol)
+    trace_one = abs(np.trace(rho) - 1) < tol
+    eigenvalues = np.linalg.eigvalsh(rho)
+    psd = bool(np.all(eigenvalues >= -tol))
+
+    return {
+        "hermitian": bool(hermitian),
+        "trace_one": bool(trace_one),
+        "psd": psd,
+        "valid": bool(hermitian and trace_one and psd),
+    }
+
+
+def purity(rho) -> float:
+    """Tr(rho^2), computed with NumPy (not DensityMatrix.purity()) for the 1e-10 check."""
+    rho = to_matrix(rho)
+    return float(np.trace(rho @ rho).real)
+
+
+def bloch_vector(rho) -> np.ndarray:
+    """(r_x, r_y, r_z) with r_k = Tr(rho sigma_k). Single qubit only."""
+    
+    rho = to_matrix(rho)
+
+    if rho.shape != (2, 2):
+        raise ValueError("Bloch vector is only defined for a single qubit (2x2).")
+
+    return np.array([np.trace(rho @ P).real for P in (X, Y, Z)])
+
+
+def measure_probs(rho, basis_states) -> np.ndarray:
+    """p_m = <m| rho |m> for each vector in basis_states (list of 1D arrays)."""
+    rho = to_matrix(rho)
+    probs = []
+    for m in basis_states:
+        m = np.asarray(m, dtype=complex)
+        probs.append((m.conj() @ rho @ m).real)
+    return np.array(probs)
+
+
+def x_basis():
+    """Return [|+>, |->] as 1D arrays, for X-basis measurement probabilities."""
+    plus = np.array([1, 1], dtype=complex) / np.sqrt(2)
+    minus = np.array([1, -1], dtype=complex) / np.sqrt(2)
+    return [plus, minus]
+
+
+# ---------------------------------------------------------------- O9: entropy
+def von_neumann_entropy(rho, base: int = 2, tol: float = 1e-12) -> float:
+    """S(rho) = -sum_i lambda_i log2 lambda_i over eigenvalues.
+    Drop eigenvalues <= tol so 0*log(0) does not give NaN."""
+    # TODO
+
+
+# ---------------------------------------------------------------- O6: partial trace
+def reduced_state(state, keep_qubits: list) -> DensityMatrix:
+    """Reduced density matrix on keep_qubits.
+    Wrap qiskit.quantum_info.partial_trace, which takes the qubits to REMOVE.
+    Test on a tiny known state first to confirm the ordering."""
+    # TODO
+
+
+def manual_partial_trace(rho: np.ndarray, dims: list, trace_out: list) -> np.ndarray:
+    """Optional: pure-NumPy partial trace (reshape + einsum) to cross-check Qiskit."""
+    # TODO
+
+
+# ---------------------------------------------------------------- O7: channels
+def kraus_bit_flip(p: float) -> list:
+    """Kraus ops for rho -> (1-p) rho + p X rho X."""
+    # TODO
+
+
+def kraus_dephasing(p: float) -> list:
+    """Kraus ops for rho -> (1-p) rho + p Z rho Z."""
+    # TODO
+
+
+def kraus_depolarizing(p: float) -> list:
+    """Kraus ops for rho -> (1-p) rho + p I/2. Careful: this form is NOT the same
+    as 'X, Y, Z each with probability p/3'. Work out the Kraus ops from the formula."""
+    # TODO
+
+
+def apply_kraus(rho, kraus_ops: list, qubit: int = 0, n_qubits: int = 1) -> np.ndarray:
+    """rho -> sum_k K rho K^dagger, embedding single-qubit Ks on the given qubit.
+    Used for the 'exact Kraus' route in S4 and S6."""
+    # TODO
+
+
+def qiskit_param_to_p(channel: str, param: float) -> float:
+    """Convert Qiskit's noise-error parameter to the p used in O7 (Q2.4).
+    channel in {'bit_flip', 'dephasing', 'depolarizing'}.
+    Check the docs for pauli_error / depolarizing_error and verify numerically."""
+    # TODO
+
+
+def p_to_qiskit_param(channel: str, p: float) -> float:
+    """Inverse of the above; used when building Aer noise models from O7's p."""
+    # TODO
+
+
+def build_noise_model(channel: str, p: float, gate_names=("id",)):
+    """Aer NoiseModel applying the channel to the given gates.
+    Tip: apply noise to an explicit identity (or the gate you care about) so you
+    know exactly where the channel acts."""
+    # TODO
+
+
+# ---------------------------------------------------------------- comparisons
+def max_abs_diff(a, b) -> float:
+    """Largest elementwise |a - b| between two matrices/states."""
+    # TODO
+
+
+def states_match_up_to_phase(psi, phi, tol: float = TOL) -> bool:
+    """Statevectors can differ by a global phase. Compare |<psi|phi>| to 1,
+    or compare as density matrices."""
+    # TODO
+
+
+# ---------------------------------------------------------------- trajectories (O8)
+def average_trajectories(statevectors: list) -> np.ndarray:
+    """Mean of |psi><psi| over a list of pure states. Returns an ndarray."""
+    # TODO
+
+
+def trajectory_error(avg_rho, exact_rho) -> float:
+    """Error metric between averaged trajectories and the exact result
+    (e.g. max abs difference or Frobenius norm). Use the SAME metric in S5, S7, A3.1."""
+    # TODO
+
+
+def fit_loglog_slope(ns, errs) -> float:
+    """Slope of log(err) vs log(N) via np.polyfit; compare with -0.5 (A3.1)."""
+    # TODO
+
+
+# ---------------------------------------------------------------- benchmarking (S8)
+def benchmark(fn, repeats: int = 5, warmup: int = 1) -> dict:
+    """Run fn() with warm-up runs discarded, then `repeats` timed runs.
+    Return {'time_mean', 'time_std', 'peak_mem_bytes'}.
+    Memory options: tracemalloc (Python-side only), or the resource / psutil module
+    to read process RSS. State which one you used and what it misses."""
+    # TODO
+
+
+# ---------------------------------------------------------------- misc
+def library_versions() -> dict:
+    """{'qiskit': ..., 'qiskit-aer': ...} for results.json and environment.txt."""
+    import qiskit
+    import qiskit_aer
+    return {
+        "qiskit": qiskit.__version__,
+        "qiskit-aer": qiskit_aer.__version__,
+    }
+
+
+
+if __name__ == "__main__":
+    print(to_matrix(np.array([1, 0])))
+    print(to_matrix(Statevector.from_label("+")))
+    print(to_matrix(DensityMatrix(np.eye(2) / 2)))
+    print(to_matrix(np.array([1, 1j]) / np.sqrt(2)))
+
+
+    print(is_valid_density_matrix(np.eye(2) / 2))
+    # expect all True
+
+    print(is_valid_density_matrix(np.array([[1, 0], [0, -0.5]])))
+    # trace is 0.5 -> trace_one False; eigenvalue -0.5 -> psd False; valid False
+
+    print(is_valid_density_matrix(np.array([[0.5, 1], [0, 0.5]])))
+    # not symmetric -> hermitian False; valid False
+
+
+    print(bloch_vector(np.array([1, 0])))                  # |0>   expect [0, 0, 1]
+    print(bloch_vector(Statevector.from_label("+")))       # |+>   expect [1, 0, 0]
+    print(bloch_vector(np.eye(2) / 2))                     # I/2   expect [0, 0, 0]
+    print(bloch_vector(np.array([1, 1j]) / np.sqrt(2)))    # |+i>  expect [0, 1, 0]
+
+    print(purity(np.array([1, 0])))                  # expect 1.0
+    print(purity(Statevector.from_label("+")))       # expect 1.0
+    print(purity(np.eye(2) / 2))                     # expect 0.5
+    print(DensityMatrix(np.eye(2) / 2).purity())     # Qiskit's own answer, expect 0.5
+
+    z_basis = [np.array([1, 0]), np.array([0, 1])]
+    plus_state = Statevector.from_label("+")
+    mixed = np.eye(2) / 2
+
+    print(measure_probs(plus_state, z_basis))      # expect [0.5, 0.5]
+    print(measure_probs(plus_state, x_basis()))    # expect [1.0, 0.0]
+    print(measure_probs(mixed, z_basis))           # expect [0.5, 0.5]
+    print(measure_probs(mixed, x_basis()))         # expect [0.5, 0.5]
+
+    print(library_versions())
+
+    print("qiskit", qiskit.__version__)
+    print("qiskit-aer", qiskit_aer.__version__)
+    print("numpy", np.__version__)
+    print("matplotlib", mpl.__version__)
+    
 
