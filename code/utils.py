@@ -105,6 +105,26 @@ def x_basis():
     return [plus, minus]
 
 
+def apply_unitary(state, U) -> np.ndarray:
+    """Evolve a ket (1D) or density matrix (2D) under unitary U."""
+    U = np.asarray(U, dtype=complex)
+    if not np.allclose(U.conj().T @ U, np.eye(U.shape[0]), atol=TOL, rtol=0):
+        raise ValueError("U is not unitary.")
+
+    if isinstance(state, (DensityMatrix, Statevector)):
+        state = state.data
+    state = np.asarray(state, dtype=complex)
+
+    if state.ndim == 1:
+        return U @ state
+    return U @ state @ U.conj().T
+
+
+def circuit_unitary(qc) -> np.ndarray:
+    """Full unitary matrix of a QuantumCircuit (no measurements), as a NumPy array."""
+    return Operator(qc).data
+
+
 # ---------------------------------------------------------------- O9: entropy
 def von_neumann_entropy(rho, base: int = 2, tol: float = 1e-12) -> float:
     """S(rho) = -sum_i lambda_i log2 lambda_i over eigenvalues.
@@ -114,10 +134,17 @@ def von_neumann_entropy(rho, base: int = 2, tol: float = 1e-12) -> float:
 
 # ---------------------------------------------------------------- O6: partial trace
 def reduced_state(state, keep_qubits: list) -> DensityMatrix:
-    """Reduced density matrix on keep_qubits.
-    Wrap qiskit.quantum_info.partial_trace, which takes the qubits to REMOVE.
-    Test on a tiny known state first to confirm the ordering."""
-    # TODO
+    """Reduced density matrix on keep_qubits (qubit 0 = rightmost bit)."""
+    if isinstance(state, (Statevector, DensityMatrix)):
+        obj = state
+    else:
+        obj = DensityMatrix(to_matrix(state))
+
+    n = obj.num_qubits
+    trace_out = [q for q in range(n) if q not in keep_qubits]
+    if not trace_out:
+        return DensityMatrix(obj)
+    return partial_trace(obj, trace_out)
 
 
 def manual_partial_trace(rho: np.ndarray, dims: list, trace_out: list) -> np.ndarray:
@@ -259,5 +286,15 @@ if __name__ == "__main__":
     print("qiskit-aer", qiskit_aer.__version__)
     print("numpy", np.__version__)
     print("matplotlib", mpl.__version__)
-    
 
+
+    H = np.array([[1, 1], [1, -1]]) / np.sqrt(2)
+    ket = np.array([1, 0])
+    print(apply_unitary(ket, H))                      # expect [0.707, 0.707]
+
+    rho_out = apply_unitary(to_matrix(ket), H)
+    print(max_abs_diff(rho_out, to_matrix(apply_unitary(ket, H))))   # expect ~0
+
+    sv = Statevector.from_label("10")      # q1 = 1, q0 = 0
+    print(reduced_state(sv, [0]).data)     # expect [[1,0],[0,0]]  -> |0><0|
+    print(reduced_state(sv, [1]).data)     # expect [[0,0],[0,1]]  -> |1><1|
