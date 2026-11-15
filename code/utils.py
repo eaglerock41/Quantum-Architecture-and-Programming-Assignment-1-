@@ -1,9 +1,3 @@
-"""utils.py -- shared helpers for Assignment I (pure vs mixed states).
-
-Every s*.py script imports from here. Write and test this file FIRST.
-Conventions: density matrices are NumPy arrays or qiskit.quantum_info.DensityMatrix.
-Qiskit is little-endian: qubit 0 is the RIGHTMOST bit of a bitstring.
-"""
 import random
 import time
 import tracemalloc
@@ -155,24 +149,32 @@ def manual_partial_trace(rho: np.ndarray, dims: list, trace_out: list) -> np.nda
 # ---------------------------------------------------------------- O7: channels
 def kraus_bit_flip(p: float) -> list:
     """Kraus ops for rho -> (1-p) rho + p X rho X."""
-    # TODO
+    return [np.sqrt(1 - p) * I2, np.sqrt(p) * X]
 
 
 def kraus_dephasing(p: float) -> list:
     """Kraus ops for rho -> (1-p) rho + p Z rho Z."""
-    # TODO
+    return [np.sqrt(1 - p) * I2, np.sqrt(p) * Z]
 
 
 def kraus_depolarizing(p: float) -> list:
-    """Kraus ops for rho -> (1-p) rho + p I/2. Careful: this form is NOT the same
-    as 'X, Y, Z each with probability p/3'. Work out the Kraus ops from the formula."""
-    # TODO
+    """Kraus ops for rho -> (1-p) rho + p I/2."""
+    return [np.sqrt(1 - 3 * p / 4) * I2,
+            np.sqrt(p / 4) * X,
+            np.sqrt(p / 4) * Y,
+            np.sqrt(p / 4) * Z]
 
 
 def apply_kraus(rho, kraus_ops: list, qubit: int = 0, n_qubits: int = 1) -> np.ndarray:
-    """rho -> sum_k K rho K^dagger, embedding single-qubit Ks on the given qubit.
-    Used for the 'exact Kraus' route in S4 and S6."""
-    # TODO
+    """rho -> sum_k K rho K^dagger, acting on `qubit` of an n_qubits state."""
+    rho = to_matrix(rho)
+    out = np.zeros_like(rho)
+    for K in kraus_ops:
+        full = np.array([[1]], dtype=complex)
+        for q in range(n_qubits - 1, -1, -1):          # highest qubit first
+            full = np.kron(full, K if q == qubit else I2)
+        out += full @ rho @ full.conj().T
+    return out
 
 
 def qiskit_param_to_p(channel: str, param: float) -> float:
@@ -298,3 +300,22 @@ if __name__ == "__main__":
     sv = Statevector.from_label("10")      # q1 = 1, q0 = 0
     print(reduced_state(sv, [0]).data)     # expect [[1,0],[0,0]]  -> |0><0|
     print(reduced_state(sv, [1]).data)     # expect [[0,0],[0,1]]  -> |1><1|
+
+    for name, ks in [("bit flip", kraus_bit_flip(0.3)),
+                 ("dephasing", kraus_dephasing(0.3)),
+                 ("depolarising", kraus_depolarizing(0.3))]:
+        total = sum(K.conj().T @ K for K in ks)
+        print(name, "complete:", np.allclose(total, np.eye(2)))
+
+    zero = np.array([1, 0])
+    plus = np.array([1, 1]) / np.sqrt(2)
+
+    print(apply_kraus(zero, kraus_bit_flip(1.0)).real)        # expect [[0,0],[0,1]]   (|1><1|)
+    print(apply_kraus(zero, kraus_dephasing(0.5)).real)       # expect [[1,0],[0,0]]   (unchanged)
+    print(apply_kraus(plus, kraus_dephasing(0.5)).real)       # expect [[0.5,0],[0,0.5]] (I/2)
+    print(apply_kraus(zero, kraus_depolarizing(1.0)).real)    # expect [[0.5,0],[0,0.5]] (I/2)
+
+    # ordering test: flip q0 of |00> in a 2-qubit state
+    rho00 = np.zeros((4, 4)); rho00[0, 0] = 1
+    print(apply_kraus(rho00, kraus_bit_flip(1.0), qubit=0, n_qubits=2).real)
+    # expect a single 1 at row 1, column 1 (the state |01>, meaning q0 = 1)
