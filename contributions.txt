@@ -1,1 +1,14 @@
+Contributions: QAP Assignment I (Levels 1 and 2)
 
+Sohan Ghawat (2023A3PS1042G)
+- Wrote utils.py core functions (density matrix, validity, purity, Bloch vector, measurement) and s1_single_qubit.py (Level 1); wrote s2_consistency.py (10-gate circuit, statevector vs density-matrix routes).
+- Wrote the noise side: Kraus channels, the Aer noise model and s4_noise_sweep.py; wrote the report sections States and Operations and the answers to Q1.1-Q1.3.
+- Reviewed Aarush's s3 and s5 results and checked them against the hand predictions.
+
+Aarush (2023A8PS1163G)
+- Wrote s3_entanglement.py (Bell and GHZ partial traces) and the trajectory code in s5_dephasing_traj.py (Aer and NumPy O8, error vs N, log-log slope); wrote run_all.py, results.json output and the code README.
+- Wrote predictions.md and the report sections Simulations and Analysis (Q2.1-Q2.4), including the Qiskit parameter-convention check for Q2.4.
+- Reviewed Sohan's s1, s2 and s4 results and re-ran run_all.py in a clean environment.
+
+Shared
+- Both of us ran every script, checked the outputs against predictions, and can explain any part of the submission. Level 3 was not attempted.
