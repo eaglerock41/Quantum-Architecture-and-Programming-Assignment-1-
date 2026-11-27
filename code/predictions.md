@@ -131,7 +131,17 @@ Note: before S5 was written, a plain NumPy simulation of dephasing trajectories 
 (each trajectory |+> or |->, error averaged over 50 repeats per N) gave a log-log
 slope of -0.49. That check used no Aer noise model, so it is not a result of S5.
 
-Comparison with results: (fill in after running S5.)
+Comparison with results: all predictions matched. Every Aer trajectory checked was pure
+(purity 1.0), and 29.8% of the 10000 trajectories were |-> (expected p = 0.3). The average
+of 10000 trajectories had purity 0.5815, against the exact 0.5800, so the average is mixed
+even though each trajectory is pure. The error against the exact density matrix (Frobenius
+norm, averaged over 20 independent runs per N) fell from 0.16 at N = 10 to 0.0043 at
+N = 10000, with a log-log slope of -0.517 for Aer and -0.467 for the NumPy implementation
+of O8, against the theoretical -0.5.
+Note: a first run seeded the 20 Aer repeats with consecutive seeds (SEED + r). It gave a
+non-monotone Aer error curve (slope -0.593), probably because runs with neighbouring seeds
+share per-shot random numbers and so are not independent. Spacing the seeds by 100000
+removed the problem, and the numbers above are from that run.
 
 ## Level 3 predictions
 
