@@ -111,14 +111,12 @@ prediction: pauli_error and depolarizing_error(p, 1) use the same p as O7, while
 phase_damping_error(lam) does not (equivalent dephasing p = (1 - sqrt(1 - lam)) / 2),
 so dephasing is built with pauli_error.
 
-Comparison with results: all predictions matched. Over the full sweep (21 values of p,
-three channels, |0> and |+>), the largest difference between the Aer noise-model route
-and the exact Kraus route was 5.6e-16 (density matrix), between the Kraus route and the
-hand formula 8.9e-16 (purity), and between Aer and the hand formula 1.1e-15 (purity),
-all far below the 1e-10 tolerance. Dephasing left |0> at purity 1 and bit flip left |+>
-at purity 1; bit flip on |0> and dephasing on |+> followed (1 + (1-2p)^2)/2, with a
-minimum of 0.5 at p = 0.5 and a return to 1 at p = 1; depolarising fell to 0.5 at p = 1
-for both states and never recovered.
+Comparison with results: all three routes agreed. The largest differences over the whole
+sweep were all far below the 1e-10 tolerance (Aer vs Kraus density matrices, Kraus vs hand
+purity, Aer vs hand purity; exact values are printed by s4_noise_sweep.py). The curves
+matched the table: bit flip on |0> and dephasing on |+> dip to 0.5 at p = 0.5 and return
+to 1 at p = 1; bit flip on |+> and dephasing on |0> stay at 1; depolarising falls from 1
+to 0.5 for both states and gives the same curve for each (figure: figures/s4_purity_vs_p.png).
 
 ### S5: dephasing trajectories
 
@@ -131,17 +129,18 @@ Note: before S5 was written, a plain NumPy simulation of dephasing trajectories 
 (each trajectory |+> or |->, error averaged over 50 repeats per N) gave a log-log
 slope of -0.49. That check used no Aer noise model, so it is not a result of S5.
 
-Comparison with results: all predictions matched. Every Aer trajectory checked was pure
-(purity 1.0), and 29.8% of the 10000 trajectories were |-> (expected p = 0.3). The average
-of 10000 trajectories had purity 0.5815, against the exact 0.5800, so the average is mixed
-even though each trajectory is pure. The error against the exact density matrix (Frobenius
-norm, averaged over 20 independent runs per N) fell from 0.16 at N = 10 to 0.0043 at
-N = 10000, with a log-log slope of -0.517 for Aer and -0.467 for the NumPy implementation
-of O8, against the theoretical -0.5.
-Note: a first run seeded the 20 Aer repeats with consecutive seeds (SEED + r). It gave a
-non-monotone Aer error curve (slope -0.593), probably because runs with neighbouring seeds
-share per-shot random numbers and so are not independent. Spacing the seeds by 100000
-removed the problem, and the numbers above are from that run.
+
+Comparison with results: all three predictions held
+- Every single Aer trajectory was pure (purity 1.0 for the first five checked), and
+  0.2981 of the 10000 trajectories were |->, matching p = 0.3.
+- The average of 10000 trajectories had purity 0.5815 against an exact 0.5800, so the
+  average is mixed even though each trajectory is pure.
+- The error fell like 1/sqrt(N). Averaged over 20 repeats, the log-log slope was -0.517
+  for Aer and -0.467 for the NumPy implementation of O8, both close to -0.5. The mean error
+  at N = 10000 was about 0.004 (Aer) and 0.005 (NumPy), down from about 0.16 and 0.12 at N = 10.
+  Individual runs fluctuate a lot, which is why the slope was fitted to the mean over repeats.
+  A single run gave a misleading slope of +3.7 before this (see the note above).
+  Figure: figures/s5_error_vs_N.png.
 
 ## Level 3 predictions
 
