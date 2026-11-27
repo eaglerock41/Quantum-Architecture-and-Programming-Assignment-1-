@@ -1,1 +1,17 @@
-
+{
+  "team": [
+    "2023A3PS1042G",
+    "2023A8PS1163G"
+  ],
+  "level_attempted": 2,
+  "versions": {
+    "qiskit": "2.5.2",
+    "qiskit-aer": "0.17.2"
+  },
+  "L1": {
+    "purity_third_state": 0.5
+  },
+  "L2": {
+    "bell_reduced_purity": 0.4999999999999998
+  }
+}
